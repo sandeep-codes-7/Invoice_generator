@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 import 'package:share_plus/share_plus.dart';
@@ -10,13 +11,17 @@ import 'package:invoice_generator/models/invoice_item.dart';
 import 'package:invoice_generator/services/pdf_service.dart';
 import 'package:invoice_generator/widgets/add_item_sheet.dart';
 import 'package:invoice_generator/widgets/item_tile.dart';
+import 'package:invoice_generator/screens/estimate_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
+
 }
+
+Uint8List? _signatureBytes;
 
 class _HomeScreenState extends State<HomeScreen> {
   // Retailer info controllers
@@ -28,6 +33,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = false;
 
   final _currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   @override
   void dispose() {
@@ -53,7 +59,18 @@ class _HomeScreenState extends State<HomeScreen> {
   bool get _canGenerate => _items.isNotEmpty;
 
   // ── Actions ─────────────────────────────────────────────────────────────
-  Future<Uint8List> _getPdfBytes() => PdfService.buildPdf(_buildInvoice());
+  Future<Uint8List> _getPdfBytes() => PdfService.buildPdf(_buildInvoice(), signatureBytes: _signatureBytes);
+
+  Future<void> _pickSignature() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(
+      source: ImageSource.gallery,
+      imageQuality: 85,
+    );
+    if (picked == null) return;
+    final bytes = await picked.readAsBytes();
+    setState(() => _signatureBytes = bytes);
+  }
 
   Future<void> _preview() async {
     final bytes = await _getPdfBytes();
@@ -126,13 +143,16 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ── UI ───────────────────────────────────────────────────────────────────
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
     return Scaffold(
+      key: _scaffoldKey,
       appBar: AppBar(
+        leading: IconButton(onPressed: (){
+          _scaffoldKey.currentState?.openDrawer();
+        }, icon: Icon(Icons.menu)),
         title: const Text('Invoice Generator'),
         actions: [
           if (_items.isNotEmpty)
@@ -142,6 +162,46 @@ class _HomeScreenState extends State<HomeScreen> {
               onPressed: () => setState(() => _items.clear()),
             ),
         ],
+      ),
+      drawer: Drawer(
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            // Drawer Header
+            UserAccountsDrawerHeader(
+              accountName: Text("Sanjay Solutions"),
+              accountEmail: Text("karemsanjay6@gmail.com"),
+              // currentAccountPicture: CircleAvatar(
+              //   child: Icon(Icons.person),
+              // ),
+            ),
+
+            // Menu Items
+            // ListTile(
+            //   leading: Icon(Icons.receipt),
+            //   title: Text("Invoice"),
+            //   onTap: () {
+            //     Navigator.pop(context);
+            //   },
+            // ),
+
+            ListTile(
+              leading: Icon(Icons.note_alt),
+              title: Text("Estimation"),
+              onTap: () {
+                Navigator.push(context, MaterialPageRoute(builder: (context) => EstimateScreen()));
+              },
+            ),
+
+            // ListTile(
+            //   leading: Icon(Icons.logout),
+            //   title: Text("Logout"),
+            //   onTap: () {
+            //     Navigator.pop(context);
+            //   },
+            // ),
+          ],
+        ),
       ),
       body: Stack(
         children: [
@@ -212,6 +272,13 @@ class _HomeScreenState extends State<HomeScreen> {
                   onShare: _share,
                 ),
               ),
+              SliverToBoxAdapter(
+                child: _SignaturePicker(
+                  signatureBytes: _signatureBytes,
+                  onPick: _pickSignature,
+                  onClear: () => setState(() => _signatureBytes = null),
+                ),
+              ),
 
               const SliverToBoxAdapter(child: SizedBox(height: 100)),
             ],
@@ -228,6 +295,8 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 }
+
+
 
 // ── Business Banner ──────────────────────────────────────────────────────────
 class _BusinessBanner extends StatelessWidget {
@@ -261,7 +330,7 @@ class _BusinessBanner extends StatelessWidget {
                 Text(kBusinessInfo.phone,
                     style: TextStyle(
                         fontSize: 12, color: cs.onPrimaryContainer)),
-                Text('GST: ${kBusinessInfo.gstNumber}',
+                Text('Email: ${kBusinessInfo.email}',
                     style: TextStyle(
                         fontSize: 11, color: cs.onPrimaryContainer)),
               ],
@@ -288,7 +357,7 @@ class _RetailerForm extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Retailer / Bill To',
+          Text('Customer Information',
               style: Theme.of(context)
                   .textTheme
                   .titleMedium
@@ -297,7 +366,7 @@ class _RetailerForm extends StatelessWidget {
           TextFormField(
             controller: nameCtrl,
             decoration: const InputDecoration(
-                labelText: 'Retailer Name',
+                labelText: 'Customer Name',
                 prefixIcon: Icon(Icons.person_outline)),
             textCapitalization: TextCapitalization.words,
           ),
@@ -354,8 +423,8 @@ class _SummaryCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final currency = NumberFormat.currency(locale: 'en_IN', symbol: '₹');
     final subtotal = items.fold(0.0, (s, i) => s + i.total);
-    final tax = subtotal * 0.18;
-    final grand = subtotal + tax;
+    // final tax = subtotal * 0.18;
+    final grand = subtotal;
 
     return Card(
       margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
@@ -364,7 +433,7 @@ class _SummaryCard extends StatelessWidget {
         child: Column(
           children: [
             _row('Subtotal', currency.format(subtotal), context),
-            _row('GST 18%', currency.format(tax), context),
+            // _row('GST 18%', currency.format(tax), context),
             const Divider(height: 20),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -470,6 +539,107 @@ class _PdfPreviewScreen extends StatelessWidget {
         canChangePageFormat: false,
         allowSharing: true,
         allowPrinting: true,
+      ),
+    );
+  }
+}
+
+
+class _SignaturePicker extends StatelessWidget {
+  final Uint8List? signatureBytes;
+  final VoidCallback onPick;
+  final VoidCallback onClear;
+
+  const _SignaturePicker({
+    required this.signatureBytes,
+    required this.onPick,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Signature',
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: onPick,
+            child: Container(
+              height: 100,
+              width: double.infinity,
+              decoration: BoxDecoration(
+                border: Border.all(
+                  color: signatureBytes != null
+                      ? cs.primary
+                      : cs.outline.withOpacity(0.4),
+                  width: signatureBytes != null ? 1.5 : 1,
+                ),
+                borderRadius: BorderRadius.circular(10),
+                color: cs.surfaceVariant.withOpacity(0.3),
+              ),
+              child: signatureBytes == null
+                  ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.upload_outlined,
+                      size: 28, color: cs.outline),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Tap to upload signature',
+                    style: TextStyle(
+                        fontSize: 13, color: cs.outline),
+                  ),
+                  Text(
+                    'PNG or JPG from gallery',
+                    style: TextStyle(
+                        fontSize: 11,
+                        color: cs.outline.withOpacity(0.7)),
+                  ),
+                ],
+              )
+                  : Stack(
+                children: [
+                  Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Image.memory(
+                        signatureBytes!,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: GestureDetector(
+                      onTap: onClear,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: BoxDecoration(
+                          color: cs.errorContainer,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(Icons.close,
+                            size: 16, color: cs.onErrorContainer),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

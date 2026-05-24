@@ -3,14 +3,14 @@ class BusinessInfo {
   final String address;
   final String phone;
   final String email;
-  final String gstNumber;
+  // final String gstNumber;
 
   const BusinessInfo({
     required this.name,
     required this.address,
     required this.phone,
     required this.email,
-    required this.gstNumber,
+    // required this.gstNumber,
   });
 }
 
@@ -18,7 +18,7 @@ class BusinessInfo {
 const kBusinessInfo = BusinessInfo(
   name: 'Sanjay Solutions',
   address: 'Achanta, WestGodavari, Andhra Pradesh 534123',
-  phone: '',
-  email: '',
-  gstNumber: '',
+  phone: '9550452942',
+  email: 'karemsanjay6@gmail.com',
+  // gstNumber: '',
 );

@@ -81,7 +81,7 @@ subprojects {
         // 3. Kotlin requires specific typing to modify the 'android' block dynamically
         if (project.hasProperty("android")) {
             project.configure<BaseExtension> {
-                compileSdkVersion(35)
+                compileSdkVersion(36)
             }
         }
     }

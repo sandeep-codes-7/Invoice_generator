@@ -50,7 +50,7 @@ plugins {
 
 android {
     namespace = "com.example.invoice_generator"
-    compileSdk = 35                          // ← hardcode instead of flutter.compileSdkVersion
+    compileSdk = 36                          // ← hardcode instead of flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -65,7 +65,7 @@ android {
     defaultConfig {
         applicationId = "com.example.invoice_generator"
         minSdk = flutter.minSdkVersion                          // ← hardcode instead of flutter.minSdkVersion
-        targetSdk = 35                       // ← hardcode instead of flutter.targetSdkVersion
+        targetSdk = 36                       // ← hardcode instead of flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }

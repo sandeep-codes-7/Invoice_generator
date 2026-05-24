@@ -21,6 +21,6 @@ class Invoice {
   });
 
   double get subtotal => items.fold(0, (s, i) => s + i.total);
-  double get tax => subtotal * 0.18; // 18% GST
-  double get grandTotal => subtotal + tax;
+  // double get tax => subtotal * 0.18; // 18% GST
+  double get grandTotal => subtotal;
 }

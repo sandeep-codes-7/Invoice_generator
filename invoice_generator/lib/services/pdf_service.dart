@@ -8,11 +8,15 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:invoice_generator/models/invoice.dart';
 
 class PdfService {
-  static final _currency = NumberFormat.currency(locale: 'en_IN');
+  static final _currency = NumberFormat.currency(locale: "en_IN", symbol: "");
 
   /// Builds the PDF document and returns raw bytes.
-  static Future<Uint8List> buildPdf(Invoice invoice) async {
+  static Future<Uint8List> buildPdf(Invoice invoice, {Uint8List? signatureBytes}) async {
     final pdf = pw.Document();
+
+    final pw.ImageProvider? signatureImage = signatureBytes != null
+        ? pw.MemoryImage(signatureBytes)
+        : null;
 
     pdf.addPage(
       pw.MultiPage(
@@ -29,6 +33,8 @@ class PdfService {
           _totalsSection(invoice),
           pw.SizedBox(height: 24),
           _notes(),
+          pw.SizedBox(height: 5, width: 10),
+          _sign(signatureImage),
         ],
       ),
     );
@@ -57,8 +63,8 @@ class PdfService {
               pw.SizedBox(height: 4),
               pw.Text(invoice.business.address,
                   style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
-              pw.Text('GST: ${invoice.business.gstNumber}',
-                  style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
+              // pw.Text('GST: ${invoice.business.gstNumber}',
+              //     style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
               pw.Text('${invoice.business.phone}  |  ${invoice.business.email}',
                   style: const pw.TextStyle(fontSize: 9, color: PdfColors.grey700)),
             ],
@@ -172,7 +178,6 @@ class PdfService {
       child: pw.Column(
         children: [
           _totalRow('Subtotal', invoice.subtotal),
-          _totalRow('GST (18%)', invoice.tax),
           pw.Divider(color: PdfColors.indigo300),
           _totalRow('Grand Total', invoice.grandTotal, bold: true),
         ],
@@ -208,9 +213,42 @@ class PdfService {
     children: [
       pw.Divider(color: PdfColors.grey300),
       pw.Text(
-        'Thank you for your business!',
+        'Thank you and visit again - sanjay solutions\n phone: 9550452942, email: karemsanjay6@gmail.com',
         style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey500),
         textAlign: pw.TextAlign.center,
+      ),
+    ],
+  );
+
+
+  static pw.Widget _sign(pw.ImageProvider? signatureImage) => pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.end,
+    children: [
+      pw.Align(
+        alignment: pw.Alignment.centerRight,
+        child: signatureImage != null
+            ? pw.Container(
+          width: 130,
+          height: 60,
+          child: pw.Image(signatureImage, fit: pw.BoxFit.contain),
+        )
+            : pw.Container(  // fallback: blank line
+          width: 130,
+          height: 50,
+          decoration: const pw.BoxDecoration(
+            border: pw.Border(
+              bottom: pw.BorderSide(color: PdfColors.grey400, width: 0.5),
+            ),
+          ),
+        ),
+      ),
+      pw.SizedBox(height: 4),
+      pw.Align(
+        alignment: pw.Alignment.centerRight,
+        child: pw.Text(
+          'Authorized Signature ${DateTime.timestamp()}',
+          style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
+        ),
       ),
     ],
   );
@@ -229,9 +267,9 @@ class PdfService {
                 fontSize: 9, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 4),
         pw.Text(
-          '-Payment due within 15 days.\n'
-              '-Goods once sold will not be returned.\n'
-              '-Subject to local jurisdiction.',
+          '1. Payment due within 15 days.\n'
+              '2. Goods once sold will not be returned.\n'
+              '3. Subject to local jurisdiction.',
           style: const pw.TextStyle(fontSize: 8, color: PdfColors.grey600),
         ),
       ],
